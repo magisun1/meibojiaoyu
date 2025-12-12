@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VIP学业全案战略诊断系统 (七中汇源·深度迭代版)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #1a3c5e; /* 深蓝 */
+            --accent: #c5a065;  /* 金色 */
+            --risk: #c0392b;    /* 红 */
+            --safe: #27ae60;    /* 绿 */
+            --bg: #f4f7f6;
+            --paper: #ffffff;
+        }
+        body { font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: var(--bg); margin: 0; padding: 20px; color: #333; line-height: 1.6; }
+        
+        .layout { display: grid; grid-template-columns: 480px 1fr; gap: 25px; max-width: 1800px; margin: 0 auto; }
+        
+        /* === 左侧控制台 === */
+        .sidebar { background: var(--paper); padding: 20px; border-radius: 8px; height: 95vh; overflow-y: auto; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .sidebar h2 { color: var(--primary); border-bottom: 2px solid var(--accent); padding-bottom: 10px; margin-top: 0; font-size: 1.2rem; }
+        
+        .accordion { background-color: #eee; color: #444; cursor: pointer; padding: 12px; width: 100%; border: none; text-align: left; outline: none; font-size: 14px; font-weight: bold; transition: 0.4s; margin-top: 5px; border-radius: 4px; border-left: 4px solid var(--primary); }
+        .active, .accordion:hover { background-color: #ddd; }
+        .panel { padding: 12px; background-color: white; display: none; overflow: hidden; border: 1px solid #eee; margin-bottom: 5px; }
+        .panel.show { display: block; }
+
+        .input-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+        .input-row label { flex: 1; font-size: 0.85rem; font-weight: bold; }
+        .input-row input, .input-row select { flex: 1.5; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem; }
+        
+        .sub-label { font-size: 0.9rem; font-weight: bold; color: var(--primary); margin: 15px 0 5px 0; border-bottom: 1px dashed #ddd; padding-bottom: 2px; background: #f9f9f9; padding: 5px; }
+        .checkbox-label { display: flex; align-items: flex-start; font-size: 0.85rem; cursor: pointer; margin-bottom: 6px; line-height: 1.4; color: #555; }
+        .checkbox-label input { margin-top: 3px; margin-right: 8px; }
+
+        button.gen-btn { width: 100%; background: var(--primary); color: #fff; padding: 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 20px; font-size: 1.1rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: 0.3s; }
+        button.gen-btn:hover { background: #132b45; transform: translateY(-2px); }
+
+        /* === 右侧报告 === */
+        .paper { background: var(--paper); padding: 60px 80px; min-height: 1200px; box-shadow: 0 0 25px rgba(0,0,0,0.05); }
+        
+        .r-header { text-align: center; border-bottom: 3px double var(--primary); padding-bottom: 25px; margin-bottom: 40px; }
+        .r-header h1 { margin: 0; color: var(--primary); font-size: 28px; letter-spacing: 2px; }
+        
+        .r-section { margin-bottom: 50px; }
+        .r-title { background: var(--primary); color: #fff; padding: 10px 20px; font-weight: bold; font-size: 18px; border-left: 8px solid var(--accent); display: flex; justify-content: space-between; align-items: center; border-radius: 0 4px 4px 0; }
+        .r-subtitle { color: var(--primary); font-size: 16px; font-weight: bold; margin: 30px 0 15px 0; padding-left: 10px; border-left: 4px solid var(--accent); }
+        .intro-text { font-size: 13px; color: #666; font-style: italic; margin-bottom: 15px; background: #f9f9f9; padding: 10px; border-radius: 4px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; table-layout: fixed; }
+        th { background: #f4f6f9; color: var(--primary); padding: 12px; border: 1px solid #ddd; text-align: center; font-weight: bold; }
+        td { padding: 12px; border: 1px solid #ddd; text-align: left; vertical-align: top; word-wrap: break-word; }
+        
+        .tag-safe { background: #e8f8f5; color: var(--safe); padding: 2px 6px; border-radius: 3px; font-weight: bold; font-size: 12px; }
+        .tag-risk { background: #fee; color: var(--risk); padding: 2px 6px; border-radius: 3px; font-weight: bold; font-size: 12px; }
+        
+        /* 宏观卡片 */
+        .macro-card { background: #fff; border: 1px solid #eee; padding: 20px; border-radius: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 30px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .macro-item li { margin-bottom: 8px; font-size: 14px; list-style: none; position: relative; padding-left: 15px; }
+        .macro-item li::before { content: "•"; color: var(--accent); position: absolute; left: 0; font-weight: bold; }
+
+        /* 里程碑时间轴 */
+        .timeline { display: flex; justify-content: space-between; margin: 30px 0; position: relative; padding: 0 10px; }
+        .timeline::before { content: ''; position: absolute; top: 18px; left: 20px; right: 20px; height: 3px; background: #eee; z-index: 0; }
+        .time-node { position: relative; z-index: 1; background: #fff; padding: 0 5px; text-align: center; flex: 1; }
+        .time-dot { width: 36px; height: 36px; background: var(--accent); border-radius: 50%; margin: 0 auto 10px; color: #fff; line-height: 36px; font-weight: bold; font-size: 14px; box-shadow: 0 0 0 4px #fff; }
+        .time-title { font-weight: bold; font-size: 13px; display: block; margin-bottom: 4px; color: #555; }
+        .time-rank { color: var(--primary); font-weight: bold; font-size: 15px; }
+
+        /* 规划表 */
+        .plan-action { background: #f0f9f4; border-left: 4px solid var(--safe); padding: 12px; font-weight: bold; color: #333; font-size: 13px; }
+
+        /* 习惯卡片 */
+        .habit-card { border: 1px solid #e0e0e0; border-radius: 6px; padding: 15px; margin-bottom: 15px; background: #fafafa; }
+        .habit-header { display: flex; justify-content: space-between; margin-bottom: 10px; align-items: center; }
+        .habit-score { font-weight: bold; font-size: 1.1em; color: var(--risk); }
+
+        /* 双轮驱动 */
+        .sop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 15px; }
+        .sop-step { background: #f8f9fa; border: 1px solid #ddd; padding: 15px; border-radius: 6px; font-size: 12px; }
+        .sop-step strong { color: var(--primary); font-size: 14px; display: block; margin-bottom: 5px; border-bottom: 1px dashed #ccc; padding-bottom: 5px; }
+
+        @media print {
+            .sidebar { display: none; }
+            .layout { display: block; }
+            .paper { box-shadow: none; padding: 0; margin: 0; width: 100%; }
+            body { background: #fff; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="layout">
+    <aside class="sidebar">
+        <h2>🛠️ 深度诊断数据录入</h2>
+        
+        <button class="accordion active">1. 基础画像与赛道</button>
+        <div class="panel show">
+            <div class="input-row"><label>姓名</label><input type="text" id="name" value="张明"></div>
+            <div class="input-row"><label>学校</label><select id="schoolKey"><option value="hy">七中育才 (汇源校区)</option><option value="th">七中初中 (天环校区)</option><option value="common">通用学校</option></select></div>
+            <div class="input-row">
+                <label>当前年级</label>
+                <select id="current_grade">
+                    <option value="g1_1">初一上</option>
+                    <option value="g1_2">初一下</option>
+                    <option value="g2_1" selected>初二上</option>
+                    <option value="g2_2">初二下 (关键期)</option>
+                    <option value="g3_1">初三上 (冲刺期)</option>
+                    <option value="g3_2">初三下 (决战期)</option>
+                </select>
+            </div>
+            <div class="input-row"><label>排名/总数</label><div style="display:flex; gap:5px; width:100%"><input type="number" id="rank" value="180"><input type="number" id="total" value="800"></div></div>
+            <div class="input-row">
+                <label>目标梯队</label>
+                <select id="target">
+                    <option value="tier_479">四七九本部</option>
+                    <option value="tier_sub">四七九分校</option>
+                    <option value="tier_2nd">第二梯队(川附/列五)</option>
+                    <option value="tier_key">重点高中</option>
+                    <option value="tier_comm">公办普高</option>
+                </select>
+            </div>
+            <div class="checkbox-label" style="background:#eef; padding:5px; border-radius:4px; margin-top:5px;">
+                <input type="checkbox" id="intl_track"> <span>考虑国际赛道 (双轨规划)</span>
+            </div>
+        </div>
+
+        <button class="accordion">2. 成绩透视 (决定策略)</button>
+        <div class="panel">
+            <div class="input-row"><label>数学(150)</label><input type="number" id="sc_math" value="115"></div>
+            <div class="input-row"><label>英语(150)</label><input type="number" id="sc_eng" value="120"></div>
+            <div class="input-row"><label>语文(150)</label><input type="number" id="sc_chi" value="108"></div>
+            <div class="input-row"><label>物理(70)</label><input type="number" id="sc_phy" value="48"></div>
+            <div class="input-row"><label>化学(50)</label><input type="number" id="sc_chem" value="35"></div>
+        </div>
+
+        <button class="accordion">3. 中观生态 (Meso)</button>
+        <div class="panel">
+            <div class="input-row">
+                <label>学校进度</label>
+                <select id="m_pace">
+                    <option value="fast">超前/极快 (消化不良)</option>
+                    <option value="normal" selected>正常/同步</option>
+                    <option value="slow">滞后/复习中</option>
+                </select>
+            </div>
+            <div class="sub-label">核心痛点勾选</div>
+            <label class="checkbox-label"><input type="checkbox" id="m_slow" checked> <span>作业拖拉 (超23:00)</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="m_phone" checked> <span>回家先玩手机/磨蹭，启动慢</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="m_copy"> <span>依赖搜题/抄袭，假努力</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="m_sleep"> <span>睡眠不足，上课打瞌睡</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="m_weekend"> <span>周末无计划，节奏混乱</span></label>
+        </div>
+
+        <button class="accordion">4. 微观病灶 (五科全维)</button>
+        <div class="panel">
+            <div class="sub-label">📐 数学 (Math)</div>
+            <label class="checkbox-label"><input type="checkbox" id="mi_math_k" checked> <span>[知识] 几何模型/公理库缺失</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="mi_math_a"> <span>[能力] 逻辑推导/运算准确率低</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="mi_math_m"> <span>[心态] 畏难，放弃压轴题</span></label>
+            
+            <div class="sub-label">🔤 英语 (English)</div>
+            <label class="checkbox-label"><input type="checkbox" id="mi_eng_k"> <span>[知识] 词汇量断层/遗忘快</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="mi_eng_a" checked> <span>[能力] 语法混乱/阅读分析弱</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="mi_eng_m"> <span>[心态] 缺乏语感/不敢开口</span></label>
+
+            <div class="sub-label">⚡ 物理 (Physics)</div>
+            <label class="checkbox-label"><input type="checkbox" id="mi_phy_k"> <span>[知识] 概念不清/死记公式</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="mi_phy_a" checked> <span>[能力] 模型构建/过程分析弱</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="mi_phy_m"> <span>[心态] 生活经验干扰/直觉偏差</span></label>
+
+            <div class="sub-label">🧪 化学 (Chemistry)</div>
+            <label class="checkbox-label"><input type="checkbox" id="mi_chem_k"> <span>[知识] 反应原理/方程式记不住</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="mi_chem_a"> <span>[能力] 推断逻辑/实验探究弱</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="mi_chem_m"> <span>[心态] 轻视化学/觉得简单</span></label>
+
+            <div class="sub-label">📖 语文 (Chinese)</div>
+            <label class="checkbox-label"><input type="checkbox" id="mi_chi_k"> <span>[知识] 古诗文/实词积累少</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="mi_chi_a"> <span>[能力] 阅读概括/写作立意弱</span></label>
+            <label class="checkbox-label"><input type="checkbox" id="mi_chi_m"> <span>[心态] 认为提分慢/不愿投入</span></label>
+        </div>
+
+        <button class="accordion">5. 五大习惯 (问析计练思)</button>
+        <div class="panel">
+            <div class="input-row"><label>1.问(Ques)</label><input type="range" id="h_ques" max="10" value="5" oninput="this.nextElementSibling.value=this.value"><output>5</output></div>
+            <div class="input-row"><label>2.析(Anal)</label><input type="range" id="h_anal" max="10" value="6" oninput="this.nextElementSibling.value=this.value"><output>6</output></div>
+            <div class="input-row"><label>3.计(Plan)</label><input type="range" id="h_plan" max="10" value="4" oninput="this.nextElementSibling.value=this.value"><output>4</output></div>
+            <div class="input-row"><label>4.练(Prac)</label><input type="range" id="h_prac" max="10" value="5" oninput="this.nextElementSibling.value=this.value"><output>5</output></div>
+            <div class="input-row"><label>5.思(Refl)</label><input type="range" id="h_refl" max="10" value="3" oninput="this.nextElementSibling.value=this.value"><output>3</output></div>
+        </div>
+
+        <button class="gen-btn" onclick="generateReport()">🚀 生成终极全案报告</button>
+    </aside>
+
+    <main class="paper" id="reportArea">
+        <div class="r-header">
+            <h1>VIP学业全案战略诊断与规划书</h1>
+            <p>—— 深度定制 · 数据驱动 · 闭环提分 ——</p>
+            <div style="display:flex; justify-content:space-around; margin-top:20px; font-size:14px; color:#666; border-top:1px solid #eee; padding-top:10px;">
+                <span>【档案编号】: CD-VIP-<span id="r_id"></span></span>
+                <span>【学生姓名】: <span id="r_name"></span></span>
+                <span>【诊断总监】: 首席学业规划师</span>
+                <span>【日期】: <span id="r_date"></span></span>
+            </div>
+        </div>
+
+        <div class="r-section">
+            <div class="r-title">PART I. 宏观战略 · 天眼视图 (Macro Strategy) <small>核心逻辑：先定局，再落子</small></div>
+            
+            <div class="r-subtitle">1. 位次折算与目标落差分析</div>
+            <div class="macro-card">
+                <div>
+                    <h4 style="margin:0 0 10px 0; color:var(--primary);">📍 当前坐标系</h4>
+                    <ul class="macro-item" style="padding-left:15px; margin:0; font-size:14px; line-height:1.8;">
+                        <li><strong>校内排名：</strong> <span id="r_rank_disp"></span></li>
+                        <li><strong>校内百分位：</strong> Top <span id="r_percent"></span></li>
+                        <li><strong>历史折算落点：</strong> <strong id="r_tier" style="font-size:1.2em; color:var(--primary);"></strong></li>
+                        <li style="font-size:12px; color:#888;">(数据基准：<span id="r_school_name"></span>历史出口数据)</li>
+                    </ul>
+                </div>
+                <div style="border-left:1px solid #eee; padding-left:30px;">
+                    <h4 style="margin:0 0 10px 0; color:var(--primary);">🎯 目标差距可视化</h4>
+                    <ul class="macro-item" style="padding-left:15px; margin:0; font-size:14px; line-height:1.8;">
+                        <li><strong>第一志愿：</strong> <span id="r_target"></span></li>
+                        <li><strong>差距判定：</strong> <span id="r_gap_status"></span></li>
+                        <li><strong>提分性价比：</strong> <span class="tag-safe">极高 (High Priority)</span></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="r-subtitle">2. 阶段里程碑规划 (Milestones & Reverse Planning)</div>
+            <p class="intro-text">不积跬步无以至千里。基于您的战略目标 <strong id="target_goal_text" style="color:var(--primary)"></strong>，我们为您倒推了关键考试的排名及格线（目标名次倒推算法）。</p>
+            <div class="timeline" id="milestone_container">
+                </div>
+
+            <p style="font-size:15px; font-weight:bold; margin-top:25px;">📉 学科分层提分策略 (基于分数段的精准战术)</p>
+            <table>
+                <thead><tr><th width="10%">科目</th><th width="10%">满分</th><th width="10%">当前</th><th width="10%">目标</th><th width="10%">缺口</th><th>该分段的详细提分策略</th></tr></thead>
+                <tbody id="gap_tbody"></tbody>
+            </table>
+
+            <div class="r-subtitle">3. 政策红利与指标到校评估</div>
+            <div style="background:#f0f7ff; padding:15px; border-left:4px solid var(--safe); font-size:14px; line-height:1.8;">
+                <ul id="quota_list" style="margin:0; padding-left:20px;"></ul>
+            </div>
+
+            <div id="intl_section" style="display:none; margin-top:30px;">
+                <div class="r-subtitle">4. 国际赛道可行性分析</div>
+                <div style="background:#fff8e1; padding:15px; border:1px solid #ffe0b2; font-size:13px;">
+                    <ul id="intl_list" style="margin:0; padding-left:20px;"></ul>
+                </div>
+            </div>
+
+            <div style="margin-top:30px; font-size:15px;">
+                <strong>最终战略结论：</strong> <strong style="color:var(--primary); font-size:1.1em;" id="r_end_conclusion"></strong>
+            </div>
+        </div>
+
+        <div class="r-section">
+            <div class="r-title">PART II. 中观与微观 · 深度病理诊断 <small>核心逻辑：还原现场，寻找病灶</small></div>
+
+            <div class="r-subtitle">1. 中观生态：效率黑洞侦查 (Meso Efficiency)</div>
+            <p class="intro-text">我们要像法医一样还原孩子的“生存现场”。只有解决了效率问题，提分才有可能。</p>
+            <table>
+                <thead><tr><th width="15%">侦查维度</th><th width="30%">学习生态与现场</th><th width="55%">深度诊断结论 (归因+后果)</th></tr></thead>
+                <tbody id="meso_tbody"></tbody>
+            </table>
+
+            <div class="r-subtitle">2. 微观个体：五科能力与病灶扫描 (Micro Capability)</div>
+            <p class="intro-text">我们将“成绩不好”拆解为“认知断层”、“习惯漏洞”和“心理阻碍”。<br><span style="font-size:12px; color:#999;">*注：以下诊断基于当前数据分析，具体以任课老师更详细深入的学科建议为准。</span></p>
+            <table>
+                <thead><tr><th width="10%">科目</th><th width="10%">维度</th><th width="30%">深度病灶分析 (Input)</th><th>处方方向 (Output)</th></tr></thead>
+                <tbody id="micro_tbody"></tbody>
+            </table>
+
+            <div class="r-subtitle">3. 特别诊断：“五大习惯”深度分析</div>
+            <div style="display:grid; grid-template-columns: 400px 1fr; gap:40px; align-items:center;">
+                <div><canvas id="radarChart"></canvas></div>
+                <div id="habit_deep_analysis"></div>
+            </div>
+        </div>
+
+        <div class="r-section">
+            <div class="r-title">PART III. 解决方案：以终为始 (The Solution) <small>核心逻辑：对症下药</small></div>
+
+            <div class="r-subtitle">1. 战略规划：四维咬合方案 (The Master Plan)</div>
+            <p class="intro-text" style="color:var(--risk); font-weight:bold;">★ 核心原则：每一个诊断出的痛点，都必须有对应的强制执行动作。</p>
+            
+            <div id="plan_container">
+                <div style="margin-bottom:20px; border:1px solid #eee; padding:15px; border-radius:6px;">
+                    <h4 style="margin:0 0 10px 0; border-bottom:1px dashed #ddd; padding-bottom:5px; color:var(--primary);">🚩 宏观战略规划</h4>
+                    <div id="plan_macro_text" style="font-size:14px; line-height:1.6;"></div>
+                </div>
+                
+                <div style="margin-bottom:20px; border:1px solid #eee; padding:15px; border-radius:6px;">
+                    <h4 style="margin:0 0 10px 0; border-bottom:1px dashed #ddd; padding-bottom:5px; color:var(--primary);">⏰ 中观生态重构 (SOP)</h4>
+                    <table style="width:100%; margin:0;">
+                        <thead><tr><th width="30%">诊断痛点</th><th>🔥 规划方案 (强制执行动作)</th></tr></thead>
+                        <tbody id="plan_meso_tbody"></tbody>
+                    </table>
+                </div>
+
+                <div style="margin-bottom:20px; border:1px solid #eee; padding:15px; border-radius:6px;">
+                    <h4 style="margin:0 0 10px 0; border-bottom:1px dashed #ddd; padding-bottom:5px; color:var(--primary);">💊 微观学科提升 (SOP)</h4>
+                    <table style="width:100%; margin:0;">
+                        <thead><tr><th width="30%">学科/维度</th><th>🔥 规划方案 (强制执行动作)</th></tr></thead>
+                        <tbody id="plan_micro_tbody"></tbody>
+                    </table>
+                </div>
+
+                <div style="margin-bottom:20px; border:1px solid #eee; padding:15px; border-radius:6px;">
+                    <h4 style="margin:0 0 10px 0; border-bottom:1px dashed #ddd; padding-bottom:5px; color:var(--primary);">🧬 习惯基因重塑 (SOP)</h4>
+                    <table style="width:100%; margin:0;">
+                        <thead><tr><th width="30%">缺失习惯</th><th>🔥 矫正方案</th></tr></thead>
+                        <tbody id="plan_habit_tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="r-subtitle">2. 交付保障：课堂六步精工 (SOP)</div>
+            <p class="intro-text">这是老师在每一节课必须严格执行的SOP，确保知识高效吸收。</p>
+            <div class="sop-grid">
+                <div class="sop-step"><strong>1. 诊 (Diagnose)</strong><br>核心：课前CT扫描。<br>动作：极限三问/小测。答不出绝不开新课。</div>
+                <div class="sop-step"><strong>2. 讲 (Instruct)</strong><br>核心：启发式精讲。<br>动作：苏格拉底提问法。拒绝满堂灌，逼学生推导。</div>
+                <div class="sop-step"><strong>3. 练 (Practice)</strong><br>核心：动态靶向训练。<br>动作：阶梯式题组。讲练结合，拒绝“假懂”。</div>
+                <div class="sop-step"><strong>4. 拓 (Expand)</strong><br>核心：迁移与应用。<br>动作：一题多解。打通学科底层逻辑。</div>
+                <div class="sop-step"><strong>5. 结 (Conclude)</strong><br>核心：思维可视化。<br>动作：拒绝老师总结，学生必须上台画思维导图。</div>
+                <div class="sop-step"><strong>6. 任 (Assign)</strong><br>核心：处方级作业。<br>动作：砍掉机械抄写，布置3道深度思考任务。</div>
+            </div>
+        </div>
+
+        <div style="margin-top:80px; padding-top:30px; border-top:2px solid #eee;">
+            <h3 style="color:var(--primary); text-align:center;">【结语与承诺】</h3>
+            <div style="font-size:15px; line-height:1.8; max-width:800px; margin:0 auto;">
+                <p>家长，<span id="r_end_name">张明</span>同学：</p>
+                <p>这是一份<strong>“四维咬合”</strong>的精密方案。从宏观的目标锁定，到中观的时间重构，再到微观的学科修补和习惯重塑，我们不仅是补习老师，更是张明的学业战略合伙人。从今天起，让我们严格执行这份方案，<strong>停止假装努力，开始真正的进化！</strong></p>
+            </div>
+            <div style="text-align:right; margin-top:60px;">
+                <p>规划师/诊断总监签字：_________________</p>
+                <p>日期：<span id="r_end_date"></span></p>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    // === 交互逻辑：折叠面板 ===
+    const acc = document.getElementsByClassName("accordion");
+    for (let i = 0; i < acc.length; i++) {
+        acc[i].addEventListener("click", function() {
+            this.classList.toggle("active");
+            var panel = this.nextElementSibling;
+            if (panel.style.display === "block") {
+                panel.style.display = "none";
+            } else {
+                panel.style.display = "block";
+            }
+        });
+    }
+
+    // === 核心数据库 ===
+    
+    // 七中汇源排名折算
+    const HY_RULES = [
+        {l:50, t:'七林 (Top 1%)', d:'年级顶尖梯队，锁定全省最高学府。'}, 
+        {l:100, t:'四七九本部', d:'处于名校安全区，但需防范理科波动。'}, 
+        {l:135, t:'四七九分校/三校七区', d:'处于重高核心区，是冲击本部的潜力股。'},
+        {l:220, t:'川师附中 (重点)', d:'处于川附核心生源段，也是锦江区指标的有力争夺者。'}, 
+        {l:300, t:'盐道街中学 (省重)', d:'省重中坚位置，进可攻川附，退可守盐道街。'}, 
+        {l:400, t:'田家炳中学', d:'处于腰部位置，重点线边缘，需警惕滑档。'}, 
+        {l:9999, t:'普高边缘/职普融通', d:'高风险预警！必须立即进行战略干预。'}
+    ];
+
+    const QUOTA_DATA = { city: 15, district: 164 };
+
+    // 目标梯队数据 (Updated)
+    const TIER_SCORES = {
+        'tier_479': { n: '四七九本部', math: 142, eng: 142, chi: 132, phy: 66, chem: 47, hy_rank: 100 },
+        'tier_sub': { n: '四七九分校', math: 138, eng: 138, chi: 128, phy: 64, chem: 45, hy_rank: 135 },
+        'tier_2nd': { n: '第二梯队(川附/列五)', math: 135, eng: 135, chi: 125, phy: 62, chem: 44, hy_rank: 220 },
+        'tier_key': { n: '重点高中(省重)', math: 130, eng: 130, chi: 120, phy: 60, chem: 42, hy_rank: 300 },
+        'tier_comm': { n: '公办普高', math: 110, eng: 110, chi: 110, phy: 50, chem: 38, hy_rank: 500 }
+    };
+
+    // 时间轴节点
+    const TIMELINE_STEPS = {
+        'g1_1': ['初一上期末', '初一下期末', '初二上', '初二下(零诊)', '初三上(一诊)', '初三下(二诊)', '中考'],
+        'g1_2': ['初一下期末', '初二上期末', '初二下(零诊)', '初三上(一诊)', '初三下(二诊)', '中考'],
+        'g2_1': ['初二上期末', '初二下(零诊)', '初三上(一诊)', '初三下(二诊)', '中考'],
+        'g2_2': ['初二下(零诊)', '初三上(一诊)', '初三下(二诊)', '中考'],
+        'g3_1': ['初三上(一诊)', '初三下(二诊)', '中考'],
+        'g3_2': ['初三下(二诊)', '中考']
+    };
+
+    // 习惯深度解析 (Updated Order)
+    const HABIT_DB = {
+        ques: { n: '问(Question)', v: '好奇心驱动', d: '被动接受，思维停滞，遇到难点就跳过。', cons: '缺乏内驱力，天花板低。', a: '每周向老师提一个跨章节的高质量问题。' },
+        anal: { n: '析(Analyze)', v: '透过现象看本质', d: '审题只看表面，无法提取核心逻辑链。', cons: '逻辑断层，做题靠蒙。', a: '圈画训练，强制翻译隐含条件。' },
+        plan: { n: '计(Plan)', v: '凡事预则立', d: '缺乏计划导致精力错配，黄金时间处理垃圾任务。', cons: '效率黑洞，恶性循环。', a: '制定每日“三只青蛙”（最重要的三件事）。' },
+        prac: { n: '练(Practice)', v: '刻意练习', d: '机械刷题，没有进入“拉伸区”，能力无法突破。', cons: '假装努力，一考就废。', a: '实施费曼学习法，能讲出来才是真懂。' },
+        refl: { n: '思(Reflect)', v: '复盘是进步阶梯', d: '错题本沦为尸体陈列室，同类错误反复犯。', cons: '低水平重复，无法螺旋上升。', a: '红笔三问法：断点在哪？逻辑链是什么？陷阱在哪？' }
+    };
+
+    let chartInstance = null;
+    let planMesoHtml = "";
+    let planMicroHtml = "";
+    let planHabitHtml = "";
+
+    // === 主生成函数 ===
+    function generateReport() {
+        // 重置
+        planMesoHtml = ""; 
+        planMicroHtml = ""; 
+        planHabitHtml = "";
+
+        // 1. Inputs
+        const name = document.getElementById('name').value;
+        const rank = parseInt(document.getElementById('rank').value) || 0;
+        const total = parseInt(document.getElementById('total').value) || 1;
+        const sKey = document.getElementById('schoolKey').value;
+        const tKey = document.getElementById('target').value;
+        const gradeKey = document.getElementById('current_grade').value;
+        const scores = {
+            math: parseInt(document.getElementById('sc_math').value) || 0,
+            eng: parseInt(document.getElementById('sc_eng').value) || 0,
+            chi: parseInt(document.getElementById('sc_chi').value) || 0,
+            phy: parseInt(document.getElementById('sc_phy').value) || 0,
+            chem: parseInt(document.getElementById('sc_chem').value) || 0
+        };
+
+        // 2. Base Info
+        document.getElementById('r_name').innerText = name;
+        document.getElementById('r_end_name').innerText = name;
+        document.getElementById('r_id').innerText = Math.floor(Math.random()*10000);
+        document.getElementById('r_date').innerText = new Date().toLocaleDateString();
+        document.getElementById('r_end_date').innerText = new Date().toLocaleDateString();
+        document.getElementById('r_rank_disp').innerText = rank + "/" + total;
+        document.getElementById('r_percent').innerText = ((rank/total)*100).toFixed(1) + "%";
+        document.getElementById('r_school_name').innerText = (sKey==='hy'?'七中汇源':'贵校');
+
+        // 3. Macro
+        calcMacro(sKey, rank, total, tKey);
+        renderTimeline(gradeKey, rank, sKey, tKey);
+
+        // 4. Gap
+        calcGap(tKey, scores);
+
+        // 5. International
+        if(document.getElementById('intl_track').checked) {
+            document.getElementById('intl_section').style.display = 'block';
+            calcIntl(scores);
+        } else {
+            document.getElementById('intl_section').style.display = 'none';
+        }
+
+        // 6. Meso
+        renderMeso();
+
+        // 7. Micro
+        renderMicro();
+
+        // 8. Habits
+        renderHabits();
+
+        // 9. Plan Tables
+        document.getElementById('plan_meso_tbody').innerHTML = planMesoHtml || "<tr><td colspan='2' style='text-align:center'>暂无明显中观痛点</td></tr>";
+        document.getElementById('plan_micro_tbody').innerHTML = planMicroHtml || "<tr><td colspan='2' style='text-align:center'>暂无明显学科痛点</td></tr>";
+        document.getElementById('plan_habit_tbody').innerHTML = planHabitHtml;
+
+        document.getElementById('reportArea').scrollIntoView({behavior:'smooth'});
+    }
+
+    // === 逻辑函数 ===
+
+    function renderTimeline(gradeKey, currentRank, sKey, tKey) {
+        const steps = TIMELINE_STEPS[gradeKey];
+        let html = "";
+        
+        // 目标倒推
+        let targetRank = 50; 
+        if (sKey === 'hy') {
+            targetRank = TIER_SCORES[tKey].hy_rank || 150; 
+        } else {
+            const total = parseInt(document.getElementById('total').value) || 800;
+            if(tKey.includes('479')) targetRank = Math.floor(total * 0.05);
+            else if(tKey.includes('key') || tKey.includes('2nd')) targetRank = Math.floor(total * 0.20);
+            else targetRank = Math.floor(total * 0.50);
+        }
+
+        document.getElementById('target_goal_text').innerText = TIER_SCORES[tKey].n + ` (年级前${targetRank}名)`;
+
+        const diff = currentRank - targetRank;
+        const stepVal = diff > 0 ? Math.floor(diff / steps.length) : 0;
+
+        steps.forEach((step, i) => {
+            let r = currentRank - (stepVal * (i + 1));
+            if (r < targetRank) r = targetRank;
+            
+            // 锦江区指标权重高亮
+            let highlight = "";
+            let weightText = "";
+            if (step.includes("零诊")) {
+                highlight = "color:#c0392b; font-weight:900; transform:scale(1.1);";
+                weightText = "<br><span style='font-size:10px; color:#c0392b'>(权重20%)</span>";
+            } else if (step.includes("一诊")) {
+                highlight = "color:#c0392b; font-weight:900; transform:scale(1.1);";
+                weightText = "<br><span style='font-size:10px; color:#c0392b'>(权重40%)</span>";
+            } else if (step.includes("二诊")) {
+                highlight = "color:#c0392b; font-weight:900; transform:scale(1.1);";
+                weightText = "<br><span style='font-size:10px; color:#c0392b'>(权重40%)</span>";
+            }
+
+            html += `
+            <div class="time-node">
+                <div class="time-title" style="${highlight}">${step}</div>
+                <div class="time-dot">${i+1}</div>
+                <div class="time-rank">Top ${r}</div>
+                ${weightText}
+            </div>`;
+        });
+        document.getElementById('milestone_container').innerHTML = html;
+        
+        // 动态行动指令
+        let actionText = "";
+        if (gradeKey.includes("g2_1") || gradeKey.includes("g2_2")) {
+            actionText = `<strong>核心行动：</strong>当前处于“分水岭”初二关键期。首要任务是备战<strong>初二下期末（零诊）</strong>，这是指标到校的第一场排位赛，权重占比20%，必须确保进入年级前${targetRank + 30}名。`;
+        } else if (gradeKey.includes("g3_1")) {
+            actionText = `<strong>核心行动：</strong>已进入决战前夜。全力备战<strong>初三上期末（一诊）</strong>，这是指标到校权重最大（40%）的战役，一战定乾坤。`;
+        } else {
+            actionText = `<strong>核心行动：</strong>夯实基础，养成习惯，为初二初三的爆发储备能量。`;
+        }
+        document.getElementById('plan_macro_text').innerHTML = actionText;
+    }
+
+    function calcMacro(sKey, rank, total, tKey) {
+        let tierName = "计算中";
+        
+        if(sKey === 'hy') {
+            const r = HY_RULES.find(x => rank <= x.l);
+            tierName = r.t;
+            const cQ = rank <= QUOTA_DATA.city ? "<span class='tag-safe'>极大机会</span>" : "机会渺茫";
+            const dQ = rank <= QUOTA_DATA.district ? "<span class='tag-safe'>极大概率锁定！</span>" : (rank <= 220 ? "有机会争取" : "风险较大");
+            document.getElementById('quota_list').innerHTML = `
+                <li><strong>市指标 (四七九)：</strong>贵校拥有约 <strong>${QUOTA_DATA.city}</strong> 个市指标名额。您排名 ${rank}，${cQ}。</li>
+                <li><strong>区指标 (川附等)：</strong>锦江区拥有约 <strong>${QUOTA_DATA.district}</strong> 个区指标名额（含川附、盐道街、田家炳等）。您排名 ${rank}，${dQ}。这是黄金安全垫。
+                <br><span style="font-size:13px;color:#c0392b;background:#f9f9f9;padding:2px;font-weight:bold;">*注：锦江区指标到校权重：8下期末(零诊)20% + 9上期末(一诊)40% + 9下二诊40%。</span></li>`;
+        } else {
+            tierName = (rank/total <= 0.15) ? "重点高中" : "普高";
+            document.getElementById('quota_list').innerHTML = `<li><strong>指标分析：</strong>请参考校内排名前15%-20%的指标生数据。</li>`;
+        }
+        
+        document.getElementById('r_tier').innerText = tierName;
+        document.getElementById('r_target').innerText = TIER_SCORES[tKey].n;
+        
+        const gapStatus = tierName.includes(TIER_SCORES[tKey].n.substr(0,2)) ? "匹配" : "存在差距";
+        document.getElementById('r_gap_status').innerHTML = gapStatus === "匹配" ? 
+            "<span class='tag-safe'>匹配 (在射程内)</span>" : 
+            "<span class='tag-risk'>存在差距 (需冲刺)</span>";
+        
+        const conclusion = (rank <= 220) ? "锁定重点高中，保住基本盘" : "死磕体制内中考，全力冲击区指标";
+        document.getElementById('r_end_conclusion').innerText = conclusion;
+    }
+
+    function calcGap(tKey, s) {
+        const t = TIER_SCORES[tKey];
+        let html = "";
+        const subs = [
+            {k:'math', n:'数学', f:150}, {k:'eng', n:'英语', f:150},
+            {k:'chi', n:'语文', f:150}, {k:'phy', n:'物理', f:70}, {k:'chem', n:'化学', f:50}
+        ];
+        
+        subs.forEach(item => {
+            const sc = s[item.k];
+            const tg = t[item.k];
+            const gap = sc - tg;
+            const style = gap >= 0 ? "color:green" : "color:red;font-weight:bold";
+            
+            let strat = "";
+            if(item.k === 'math') {
+                if(sc < 100) strat = "<strong>A卷基础回溯：</strong>当前分段说明基础概念有漏洞。策略：死磕课本例题和A卷前20题，暂放B卷难题，确保基础分不丢。";
+                else if(sc < 130) strat = "<strong>B卷中档突破：</strong>基础尚可，但思维深度不够。策略：专项攻克A卷填空压轴和B卷前两题，提升准确率和速度。";
+                else strat = "<strong>压轴满分冲刺：</strong>具备冲击满分实力。策略：攻克B卷最后两道大题（导数/动点/几何变换），争夺高分段优势。";
+            } else if(item.k === 'eng') {
+                strat = sc < 110 ? "<strong>重塑词汇地基：</strong>听力与完形填空专项，确保基础分。每日听力磨耳朵，单词滚动记忆。" : "<strong>阅读高阶进阶：</strong>主攻C/D篇阅读限时训练，提升语感与长难句分析速度，减少阅读失分。";
+            } else if(item.k === 'phy') {
+                strat = sc < 45 ? "<strong>概念扫盲：</strong>回归教材，背熟公式和物理量定义，理解基本物理现象。" : "<strong>模型建立：</strong>建立力学/电学模型，提升多过程分析能力，注意解题规范。";
+            } else if(item.k === 'chem') {
+                strat = sc < 35 ? "<strong>基础回溯：</strong>背熟反应方程式和物质性质，确保A卷基础题全对。" : "<strong>推断突破：</strong>构建物质转化网络图，提升推断题和实验探究题的逻辑推理能力。";
+            } else {
+                strat = gap < 0 ? "基础知识回溯 & 专项限时训练" : "保持手感，查漏补缺";
+            }
+
+            html += `<tr><td>${item.n}</td><td>${item.f}</td><td>${sc}</td><td>${tg}</td><td style="${style}">${gap}</td><td class="align-left" style="font-size:12px; line-height:1.4;">${strat}</td></tr>`;
+        });
+        document.getElementById('gap_tbody').innerHTML = html;
+    }
+
+    function calcIntl(s) {
+        let html = "";
+        if(s.eng > 125 && s.math > 130) {
+            html += "<li><strong>AP/IB课程：</strong>数英双优，非常适合高难度国际课程，具备冲击藤校潜力。</li>";
+        } else {
+            html += "<li><strong>A-Level/基础：</strong>建议先夯实语言基础，可考虑扬长避短的A-Level体系，主攻理科优势。</li>";
+        }
+        document.getElementById('intl_list').innerHTML = html;
+    }
+
+    function renderMeso() {
+        let h = "";
+        const pace = document.getElementById('m_pace').value;
+        const paceText = pace === 'fast' ? "超前1.5倍，消化不良" : (pace === 'slow' ? "进度滞后，需自学" : "正常同步");
+        
+        h += `<tr><td>学校进度</td><td class="align-left">${paceText}</td><td class="align-left"><span class="tag-risk">需匹配校内节奏，防止脱节。</span></td></tr>`;
+
+        function check(id) { return document.getElementById(id).checked; }
+
+        if(check('m_slow')) {
+            h += `<tr><td>作业效率</td><td class="align-left">作业拖拉，写到23:00后。</td><td class="align-left"><div class="tag-risk">无效勤奋</div><div class="diag-text"><strong>深度归因：</strong>时间颗粒度大，陷入“帕金森定律”（工作自动膨胀占满所有时间）。<br><strong>恶性后果：</strong>挤占睡眠与复习时间，形成“熬夜-低效-更熬夜”的死循环。</div></td></tr>`;
+            planMesoHtml += `<tr><td>作业拖拉，无时间复习</td><td class="plan-action"><strong>作业熔断机制 (SOP)：</strong><br>1. 设定每科作业时限（如数学45分钟）。<br>2. 放置计时器，倒计时逼迫专注。<br>3. 超时必须停笔，第二天找老师面批，倒逼效率提升。</td></tr>`;
+        }
+        if(check('m_phone')) {
+            h += `<tr><td>时间黑洞</td><td class="align-left">回家先玩手机、磨蹭。</td><td class="align-left"><div class="tag-risk">启动极慢</div><div class="diag-text"><strong>深度归因：</strong>归家仪式感缺失，大脑处于“低能耗”娱乐模式，切换成本极高。<br><strong>恶性后果：</strong>黄金精力被琐事消耗，进入学习状态太晚，直接导致作业写不完。</div></td></tr>`;
+            planMesoHtml += `<tr><td>归家磨蹭，启动慢</td><td class="plan-action"><strong>18:40 强制启动 (SOP)：</strong><br>1. 进门交手机（物理隔离）。<br>2. 无论做什么，18:40必须坐在书桌前。<br>3. 先做最难的科目（吃掉青蛙），严禁先做抄写类作业。</td></tr>`;
+        }
+        if(check('m_copy')) {
+            h += `<tr><td>作业质量</td><td class="align-left">遇到难题搜题/抄袭。</td><td class="align-left"><div class="tag-risk">虚假繁荣</div><div class="diag-text"><strong>深度归因：</strong>畏难情绪主导，缺乏深度思考能力，习惯性依赖外部辅助。<br><strong>恶性后果：</strong>“听懂了做不对”，平时作业全对，一考就废。</div></td></tr>`;
+            planMesoHtml += `<tr><td>假懂，依赖搜题</td><td class="plan-action"><strong>物理断网 (SOP)：</strong><br>1. 作业期间切断网络。<br>2. 遇到不会的题空着，用红笔圈出。<br>3. 第二天作为听课的最高优先级，必须弄懂。</td></tr>`;
+        }
+        if(check('m_sleep')) {
+            h += `<tr><td>身心状态</td><td class="align-left">睡眠不足，白天打瞌睡。</td><td class="align-left"><div class="tag-risk">恶性循环</div><div class="diag-text"><strong>深度归因：</strong>作息紊乱，把战线拉得太长。<br><strong>恶性后果：</strong>课堂效率低下，捡了芝麻（作业）丢了西瓜（听课）。</div></td></tr>`;
+            planMesoHtml += `<tr><td>睡眠不足</td><td class="plan-action"><strong>23:30 强制关灯 (SOP)：</strong><br>1. 保证7小时睡眠。<br>2. 课堂才是拿分的主战场，宁可作业空着，不能课堂睡着。</td></tr>`;
+        }
+        if(check('m_weekend')) {
+            h += `<tr><td>周末管理</td><td class="align-left">周末无计划，节奏混乱。</td><td class="align-left"><div class="tag-risk">缺乏战略纵深</div><div class="diag-text"><strong>深度归因：</strong>缺乏宏观规划能力，被动应付。<br><strong>恶性后果：</strong>无法利用大块时间攻克弱科，只能被动完成学校作业，无法弯道超车。</div></td></tr>`;
+            planMesoHtml += `<tr><td>周末效率低</td><td class="plan-action"><strong>周末三段论 (SOP)：</strong><br>1. 周五晚：清空学校作业。<br>2. 周六全天：整块时间攻克弱科（补课/刷题）。<br>3. 周日：复盘错题 + 预习下周新课。</td></tr>`;
+        }
+        
+        document.getElementById('meso_tbody').innerHTML = h;
+    }
+
+    function renderMicro() {
+        let h = "";
+        function check(id) { return document.getElementById(id).checked; }
+
+        // Math
+        if(check('mi_math_k')) {
+            h += `<tr><td>数学</td><td>知识</td><td class="align-left">几何模型缺失，辅助线不会。</td><td class="align-left"><span class="tag-risk">回溯补救</span></td></tr>`;
+            planMicroHtml += `<tr><td>数学/知识断层</td><td class="plan-action"><strong>知识图谱构建：</strong>不讲新课，花2周专项复习初一几何公理(SAS/ASA等)，建立大脑中的“素材库”。<br><strong>公理默写：</strong>每天默写5个几何判定定理。</td></tr>`;
+        }
+        if(check('mi_math_a')) {
+            h += `<tr><td>数学</td><td>能力</td><td class="align-left">计算经常粗心，步骤跳跃。</td><td class="align-left"><span class="tag-risk">草稿规范</span></td></tr>`;
+            planMicroHtml += `<tr><td>数学/计算失误</td><td class="plan-action"><strong>草稿分区法：</strong>草稿纸折痕分区，步骤清晰。<br><strong>每日一练：</strong>每天3道纯计算题，限时5分钟，全对才过关，错一罚三。</td></tr>`;
+        }
+        if(check('mi_math_m')) {
+            h += `<tr><td>数学</td><td>心态</td><td class="align-left">畏难情绪，放弃压轴题。</td><td class="align-left"><span class="tag-risk">拆解目标</span></td></tr>`;
+            planMicroHtml += `<tr><td>数学/畏难</td><td class="plan-action"><strong>小步快跑：</strong>压轴题只做第一小问，拿稳基础分，逐步建立成就感。</td></tr>`;
+        }
+
+        // Physics
+        if(check('mi_phy_a')) { 
+            h += `<tr><td>物理</td><td>能力</td><td class="align-left">无模型感，无法翻译条件。</td><td class="align-left"><span class="tag-risk">翻译训练</span></td></tr>`;
+            planMicroHtml += `<tr><td>物理/无模型感</td><td class="plan-action"><strong>圈画训练：</strong>题目不动笔不准做。必须圈出“光滑、静止、匀速”等隐含条件，并在旁边标注物理符号。</td></tr>`;
+        }
+        if(check('mi_phy_k')) { 
+            h += `<tr><td>物理</td><td>知识</td><td class="align-left">概念混淆(如功/功率)。</td><td class="align-left"><span class="tag-risk">概念扫盲</span></td></tr>`;
+            planMicroHtml += `<tr><td>物理/概念不清</td><td class="plan-action"><strong>回归教材：</strong>大声朗读并背诵物理量定义，不留死角。</td></tr>`;
+        }
+        if(check('mi_phy_m')) { 
+            h += `<tr><td>物理</td><td>心态</td><td class="align-left">生活经验干扰，不相信物理定律。</td><td class="align-left"><span class="tag-risk">物理直觉</span></td></tr>`;
+            planMicroHtml += `<tr><td>物理/经验干扰</td><td class="plan-action"><strong>强制翻译：</strong>做题时强制将“生活语言”翻译为“物理语言”，如“车停了”翻译为“v=0”。</td></tr>`;
+        }
+
+        // English
+        if(check('mi_eng_k')) {
+            h += `<tr><td>英语</td><td>基础</td><td class="align-left">词汇量断层，阅读生词多。</td><td class="align-left"><span class="tag-risk">滚动记忆</span></td></tr>`;
+            planMicroHtml += `<tr><td>英语/词汇不足</td><td class="plan-action"><strong>艾宾浩斯法：</strong>每天早读30分钟，晚自习前复习，利用碎片时间（排队、坐车）刷单词。</td></tr>`;
+        }
+        if(check('mi_eng_a')) {
+            h += `<tr><td>英语</td><td>能力</td><td class="align-left">语法混乱，靠语感蒙。</td><td class="align-left"><span class="tag-risk">句法分析</span></td></tr>`;
+            planMicroHtml += `<tr><td>英语/语法混乱</td><td class="plan-action"><strong>长难句分析：</strong>每日一句，强制划分主谓宾定状补，不许凭感觉翻译。</td></tr>`;
+        }
+        if(check('mi_eng_m')) {
+            h += `<tr><td>英语</td><td>心态</td><td class="align-left">排斥背诵，不敢开口。</td><td class="align-left"><span class="tag-risk">大声朗读</span></td></tr>`;
+            planMicroHtml += `<tr><td>英语/排斥背诵</td><td class="plan-action"><strong>跟读模仿：</strong>每天跟读课文录音10分钟，模仿语调，降低背诵枯燥感。</td></tr>`;
+        }
+
+        // Chemistry
+        if(check('mi_chem_k')) {
+            h += `<tr><td>化学</td><td>知识</td><td class="align-left">方程式记不住，反应原理不清。</td><td class="align-left"><span class="tag-risk">基础回溯</span></td></tr>`;
+            planMicroHtml += `<tr><td>化学/基础薄弱</td><td class="plan-action"><strong>方程式默写：</strong>每日10个，雷打不动，直到形成肌肉记忆。</td></tr>`;
+        }
+        if(check('mi_chem_a')) {
+            h += `<tr><td>化学</td><td>能力</td><td class="align-left">推断逻辑差，计算无思路。</td><td class="align-left"><span class="tag-risk">网络构建</span></td></tr>`;
+            planMicroHtml += `<tr><td>化学/逻辑差</td><td class="plan-action"><strong>物质网络图：</strong>自己绘制酸碱盐转化关系图，理清反应脉络。</td></tr>`;
+        }
+        if(check('mi_chem_m')) {
+            h += `<tr><td>化学</td><td>心态</td><td class="align-left">轻视化学，觉得简单不重视。</td><td class="align-left"><span class="tag-risk">端正态度</span></td></tr>`;
+            planMicroHtml += `<tr><td>化学/轻视</td><td class="plan-action"><strong>限时训练：</strong>用中考真题进行限时测验，用分数倒逼重视程度。</td></tr>`;
+        }
+
+        // Chinese
+        if(check('mi_chi_k')) {
+            h += `<tr><td>语文</td><td>知识</td><td class="align-left">古诗文/实词积累少。</td><td class="align-left"><span class="tag-risk">积累强化</span></td></tr>`;
+            planMicroHtml += `<tr><td>语文/积累少</td><td class="plan-action"><strong>晨读晚背：</strong>利用碎片时间背诵古诗文，每周积累5个实词用法。</td></tr>`;
+        }
+        if(check('mi_chi_a')) {
+            h += `<tr><td>语文</td><td>能力</td><td class="align-left">阅读抓不住中心/写作偏题。</td><td class="align-left"><span class="tag-risk">模板训练</span></td></tr>`;
+            planMicroHtml += `<tr><td>语文/阅读弱</td><td class="plan-action"><strong>答题公式：</strong>背诵现代文阅读答题模板（如：修辞手法+内容+情感），规范答题语言。</td></tr>`;
+        }
+        if(check('mi_chi_m')) {
+            h += `<tr><td>语文</td><td>心态</td><td class="align-left">认为提分慢/不想投入。</td><td class="align-left"><span class="tag-risk">重视积累</span></td></tr>`;
+            planMicroHtml += `<tr><td>语文/轻视</td><td class="plan-action"><strong>练字静心：</strong>每天练字15分钟，既能得分，又能静心，培养语感。</td></tr>`;
+        }
+
+        document.getElementById('micro_tbody').innerHTML = h || "<tr><td colspan='4'>暂无明显微观痛点勾选</td></tr>";
+    }
+
+    function renderHabits() {
+        const s = [
+            document.getElementById('h_ques').value,
+            document.getElementById('h_anal').value,
+            document.getElementById('h_plan').value,
+            document.getElementById('h_prac').value,
+            document.getElementById('h_refl').value
+        ];
+
+        let deepHtml = "";
+        const keys = ['ques', 'anal', 'plan', 'prac', 'refl']; 
+        
+        s.forEach((score, i) => {
+            if(score < 7) {
+                const k = keys[i];
+                const h = HABIT_DB[k];
+                deepHtml += `
+                <div class="habit-card">
+                    <div class="habit-header">
+                        <span>● 重塑【${h.n}】</span>
+                        <span class="habit-score">${score}分 (缺失)</span>
+                    </div>
+                    <div style="font-size:13px; color:#555;">
+                        <div style="margin-bottom:5px;"><span class="tag-safe" style="background:#eee; color:#666">核心价值</span> ${h.v}</div>
+                        <div style="margin-bottom:5px;"><span class="tag-risk">深度病理</span> ${h.d}</div>
+                        <div style="margin-bottom:8px;"><span class="tag-risk">恶性后果</span> ${h.cons}</div>
+                        <div style="background:#f0f9f4; padding:8px; border-radius:4px;"><span style="color:#27ae60; font-weight:bold;">→ 强制处方：</span>${h.a}</div>
+                    </div>
+                </div>`;
+                
+                planHabitHtml += `<tr><td>${h.n}缺失</td><td class="plan-action">${h.a}</td></tr>`;
+            }
+        });
+        
+        document.getElementById('habit_deep_analysis').innerHTML = deepHtml || "<div>习惯良好，请继续保持。</div>";
+
+        if(chartInstance) chartInstance.destroy();
+        const ctx = document.getElementById('radarChart').getContext('2d');
+        chartInstance = new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: ['问(Question)','析(Analyze)','计(Plan)','练(Practice)','思(Reflect)'],
+                datasets: [{
+                    label: '学生现状',
+                    data: s,
+                    backgroundColor: 'rgba(26, 60, 94, 0.2)',
+                    borderColor: '#1a3c5e',
+                    pointBackgroundColor: '#1a3c5e'
+                }, {
+                    label: '优生模型',
+                    data: [9,9,9,8,8],
+                    borderColor: '#c5a065',
+                    borderDash: [5,5],
+                    fill: false
+                }]
+            },
+            options: { scales: { r: { min: 0, max: 10 } } }
+        });
+    }
+</script>
+
+</body>
+</html>
